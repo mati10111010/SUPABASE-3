@@ -1,97 +1,113 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { X, Banknote } from 'lucide-react';
+import React, { useState } from 'react'
+import { DollarSign } from 'lucide-react'
+import { useCaja } from '../hooks/useCaja'
 
-interface OpeningModalProps {
-  onOpenRegister: (amount: string, note: string) => void;
-  onDiscard: () => void;
+type OpeningModalProps = {
+  userId: string
+  onOpenRegister: () => void
+  onDiscard: () => void
 }
 
-const OpeningModal: React.FC<OpeningModalProps> = ({ onOpenRegister, onDiscard }) => {
-  const [amount, setAmount] = useState('0,00');
-  const [note, setNote] = useState('');
-  const inputRef = useRef<HTMLInputElement>(null);
+const OpeningModal: React.FC<OpeningModalProps> = ({
+  userId,
+  onOpenRegister,
+  onDiscard,
+}) => {
+  const [amount, setAmount] = useState('')
+  const [note, setNote] = useState('')
+  const { loading, error, registrarMovimiento } = useCaja()
 
-  // Auto-select the amount text on mount to match the image (blue highlight)
-  useEffect(() => {
-    if (inputRef.current) {
-      inputRef.current.select();
+  const handleConfirm = async () => {
+    const numericAmount = Number(amount.replace(',', '.'))
+
+    if (isNaN(numericAmount) || numericAmount < 0) {
+      return
     }
-  }, []);
+
+    const success = await registrarMovimiento(
+      userId,
+      'apertura',
+      numericAmount,
+      note || 'Apertura de caja'
+    )
+
+    if (success) {
+      onOpenRegister()
+    }
+  }
 
   return (
-    <div className="w-[600px] bg-white rounded shadow-2xl overflow-hidden animate-in fade-in zoom-in duration-200">
-      {/* Header */}
-      <div className="px-6 py-5 border-b border-gray-200">
-        <h2 className="text-lg font-bold text-gray-800">Control de apertura</h2>
+    <div className="bg-white rounded-2xl shadow-xl p-6 w-full max-w-md">
+      <div className="flex items-center justify-center mb-4">
+        <div className="bg-green-100 p-3 rounded-full">
+          <DollarSign className="h-6 w-6 text-green-600" />
+        </div>
       </div>
 
-      {/* Body */}
-      <div className="p-6 space-y-6">
-        
-        {/* Amount Field */}
-        <div className="space-y-2">
-          <label className="block text-sm font-medium text-gray-600">
-            Caja de apertura
-          </label>
-          <div className="flex gap-2">
-            <div className="relative flex-1">
-              <input
-                ref={inputRef}
-                type="text"
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-                className="w-full pl-3 pr-10 py-2 border border-gray-300 rounded text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent font-bold selection:bg-blue-600 selection:text-white"
-              />
-              {/* Clear 'X' button inside input */}
-              <button 
-                onClick={() => {
-                    setAmount('');
-                    inputRef.current?.focus();
-                }}
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
-              >
-                <X size={16} strokeWidth={3} />
-              </button>
-            </div>
-            
-            {/* Cash Icon Button */}
-            <button className="px-3 py-2 border border-gray-300 rounded bg-gray-50 text-gray-600 hover:bg-gray-100">
-              <Banknote size={20} />
-            </button>
-          </div>
-        </div>
+      <h2 className="text-xl font-semibold mb-2 text-center text-gray-800">
+        Apertura de Caja
+      </h2>
+      <p className="text-sm text-gray-500 text-center mb-4">
+        Registra el monto inicial para comenzar tu turno
+      </p>
 
-        {/* Note Field */}
-        <div className="space-y-2">
-          <label className="block text-sm font-medium text-gray-600">
-            Nota de apertura
+      <div className="space-y-4">
+        <div>
+          <label className="block text-sm font-medium mb-1.5 text-gray-700">
+            Monto inicial (S/)
           </label>
-          <textarea
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            placeholder="Añadir una nota de apertura..."
-            className="w-full h-32 p-3 border border-gray-300 rounded text-gray-700 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none text-sm"
+          <input
+            type="number"
+            min={0}
+            step="0.01"
+            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+            placeholder="0.00"
+            autoFocus
           />
         </div>
-      </div>
 
-      {/* Footer Actions */}
-      <div className="px-6 py-4 bg-white flex items-center gap-3 mb-2">
-        <button
-          onClick={() => onOpenRegister(amount, note)}
-          className="px-6 py-2.5 bg-[#704559] hover:bg-[#5a3748] text-white font-semibold rounded shadow-sm transition-colors text-sm"
-        >
-          Abrir caja registradora
-        </button>
-        <button
-          onClick={onDiscard}
-          className="px-6 py-2.5 bg-white border border-gray-300 text-gray-700 font-semibold rounded hover:bg-gray-50 transition-colors text-sm"
-        >
-          Descartar
-        </button>
+        <div>
+          <label className="block text-sm font-medium mb-1.5 text-gray-700">
+            Nota / Observaciones
+          </label>
+          <textarea
+            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm outline-none resize-none focus:ring-2 focus:ring-green-500 focus:border-transparent"
+            rows={3}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            placeholder="Ej. Apertura turno mañana"
+          />
+        </div>
+
+        {error && (
+          <div className="bg-red-50 border border-red-200 text-red-700 px-3 py-2 rounded-lg text-sm">
+            {error}
+          </div>
+        )}
+
+        <div className="flex gap-2 pt-2">
+          <button
+            type="button"
+            onClick={onDiscard}
+            className="flex-1 px-4 py-2 text-sm border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors disabled:opacity-60"
+            disabled={loading}
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            onClick={handleConfirm}
+            disabled={loading || !amount}
+            className="flex-1 px-4 py-2 text-sm rounded-lg bg-green-600 text-white hover:bg-green-700 transition-colors disabled:bg-gray-300 disabled:cursor-not-allowed"
+          >
+            {loading ? 'Abriendo...' : 'Abrir Caja'}
+          </button>
+        </div>
       </div>
     </div>
-  );
-};
+  )
+}
 
-export default OpeningModal;
+export default OpeningModal
